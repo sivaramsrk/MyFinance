@@ -30,26 +30,22 @@ ALLOWED_HOSTS = []
 
 # Application definition
 
+# Minimal Django setup - no authentication or admin
 INSTALLED_APPS = [
-    "django.contrib.admin",
-    "django.contrib.auth",
-    "django.contrib.contenttypes",
-    "django.contrib.sessions",
-    "django.contrib.messages",
-    "django.contrib.staticfiles",
+    "django.contrib.auth",          # Required for DRF permissions
+    "django.contrib.contenttypes",  # Required for Django's internal tracking
     'rest_framework',
     'corsheaders',
     'api',
+    'drf_spectacular',
 ]
 
+# Minimal middleware - removed session, auth, messages
 MIDDLEWARE = [
     'corsheaders.middleware.CorsMiddleware',
     "django.middleware.security.SecurityMiddleware",
-    "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
-    "django.middleware.csrf.CsrfViewMiddleware",
-    "django.contrib.auth.middleware.AuthenticationMiddleware",
-    "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",  # Keep for API security
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
@@ -64,8 +60,6 @@ TEMPLATES = [
             "context_processors": [
                 "django.template.context_processors.debug",
                 "django.template.context_processors.request",
-                "django.contrib.auth.context_processors.auth",
-                "django.contrib.messages.context_processors.messages",
             ],
         },
     },
@@ -84,24 +78,48 @@ DATABASES = {
     }
 }
 
+import os
+
+AURORA_DB_NAME = os.environ.get('AURORA_DB_NAME')
+AURORA_DB_USER = os.environ.get('AURORA_DB_USER')
+AURORA_DB_PASSWORD = os.environ.get('AURORA_DB_PASSWORD')
+AURORA_DB_HOST = os.environ.get('AURORA_DB_HOST')
+AURORA_DB_PORT = os.environ.get('AURORA_DB_PORT')
+
+if AURORA_DB_NAME and AURORA_DB_USER and AURORA_DB_PASSWORD and AURORA_DB_HOST:
+    db_config = {
+        'ENGINE': 'api.db_backends.dsql', # Use custom backend for IAM Auth
+        'NAME': AURORA_DB_NAME,
+        'USER': AURORA_DB_USER,
+        'PASSWORD': AURORA_DB_PASSWORD,
+        'HOST': AURORA_DB_HOST,
+        'PORT': AURORA_DB_PORT or '5432',
+    }
+    
+    # Optional: Configure Schema
+    AURORA_DB_SCHEMA = os.environ.get('AURORA_DB_SCHEMA')
+    if AURORA_DB_SCHEMA:
+        db_config['OPTIONS'] = {
+            'options': f'-c search_path={AURORA_DB_SCHEMA}'
+        }
+        
+    DATABASES['aurora'] = db_config
+    print(f"[DEBUG] Aurora database configured: {AURORA_DB_HOST}")
+    print(f"[DEBUG] Available databases: {list(DATABASES.keys())}")
+else:
+    print(f"[DEBUG] Aurora NOT configured. Missing variables:")
+    print(f"  AURORA_DB_NAME: {bool(AURORA_DB_NAME)}")
+    print(f"  AURORA_DB_USER: {bool(AURORA_DB_USER)}")
+    print(f"  AURORA_DB_PASSWORD: {bool(AURORA_DB_PASSWORD)}")
+    print(f"  AURORA_DB_HOST: {bool(AURORA_DB_HOST)}")
+
+
 
 # Password validation
 # https://docs.djangoproject.com/en/4.2/ref/settings/#auth-password-validators
 
-AUTH_PASSWORD_VALIDATORS = [
-    {
-        "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator",
-    },
-    {
-        "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
-    },
-    {
-        "NAME": "django.contrib.auth.password_validation.CommonPasswordValidator",
-    },
-    {
-        "NAME": "django.contrib.auth.password_validation.NumericPasswordValidator",
-    },
-]
+# No authentication, so no password validators needed
+AUTH_PASSWORD_VALIDATORS = []
 
 
 # Internationalization
@@ -126,6 +144,23 @@ STATIC_URL = "static/"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+# Allow frontend to access the API
 CORS_ALLOWED_ORIGINS = [
-    "http://localhost:4200",
+    "http://localhost:5173",  # Vite dev server default
+    "http://localhost:5174",  # Vite dev server current
+    "http://localhost:5175",  # Vite dev server backup
+    "http://localhost:4200",  # Alternative port
+    "http://127.0.0.1:5173",
+    "http://127.0.0.1:5174",
 ]
+
+REST_FRAMEWORK = {
+    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
+}
+
+SPECTACULAR_SETTINGS = {
+    'TITLE': 'Paper Trade API',
+    'DESCRIPTION': 'API documentation for the Paper Trade application',
+    'VERSION': '1.0.0',
+    'SERVE_INCLUDE_SCHEMA': False,
+}
